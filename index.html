@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>RIVALS | Neon Strike</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;600;800&family=Syncopate:wght@700&display=swap');
+
+        :root {
+            --accent: #00f2ff;
+            --pink: #ff00ea;
+            --gold: #ffcc00;
+            --glass: rgba(255, 255, 255, 0.04);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #020205; font-family: 'Plus Jakarta Sans', sans-serif; color: white; }
+
+        /* --- MODERN LOBBY --- */
+        #lobby-ui {
+            position: fixed; inset: 0;
+            display: flex; justify-content: center; align-items: center;
+            background: radial-gradient(circle at center, #0a0a20 0%, #020205 100%);
+            z-index: 100; transition: opacity 0.6s ease;
+        }
+
+        .lobby-content {
+            width: 90%; max-width: 1100px; height: 650px;
+            background: var(--glass); backdrop-filter: blur(30px);
+            border: 1px solid var(--border); border-radius: 32px;
+            display: grid; grid-template-columns: 1.5fr 1fr; gap: 40px; padding: 50px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 { font-family: 'Syncopate', sans-serif; font-size: 3.5rem; margin: 0; letter-spacing: -3px; font-weight: 800; background: linear-gradient(to right, #fff, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        .currency { color: var(--gold); font-size: 1.2rem; font-weight: 800; margin: 15px 0; letter-spacing: 1px; }
+
+        .card-group { margin-top: 30px; }
+        .label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: var(--accent); margin-bottom: 12px; font-weight: 800; }
+
+        .grid-select { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .choice { padding: 18px; background: rgba(255,255,255,0.05); border: 1px solid transparent; border-radius: 16px; cursor: pointer; text-align: center; transition: 0.3s cubic-bezier(0.4,0,0.2,1); font-weight: 600; font-size: 0.85rem; }
+        .choice:hover { background: rgba(255,255,255,0.1); }
+        .choice.active { border-color: var(--accent); background: rgba(0, 242, 255, 0.1); box-shadow: 0 0 20px rgba(0,242,255,0.2); }
+
+        .shop-panel { background: rgba(0,0,0,0.2); border-radius: 24px; padding: 30px; border: 1px solid var(--border); display: flex; flex-direction: column; }
+        .shop-item { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--border); }
+        .shop-item:last-child { border: none; }
+        
+        .buy-btn { background: #fff; color: #000; border: none; padding: 8px 16px; border-radius: 12px; font-weight: 800; cursor: pointer; font-size: 0.75rem; transition: 0.2s; }
+        .buy-btn:hover { background: var(--gold); transform: translateY(-2px); }
+        .buy-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .deploy-btn { width: 100%; margin-top: auto; padding: 22px; border-radius: 18px; border: none; background: #fff; color: #000; font-family: 'Syncopate', sans-serif; font-size: 1rem; cursor: pointer; transition: 0.3s; }
+        .deploy-btn:hover { transform: scale(1.02); box-shadow: 0 0 40px rgba(255,255,255,0.3); }
+
+        /* --- HUD --- */
+        #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: 0.5s; z-index: 50; }
+        #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 24px; height: 24px; border: 1.5px solid rgba(255,255,255,0.3); border-radius: 50%; }
+        #crosshair::before { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 2px; height: 2px; background: #fff; }
+
+        .stats { position: absolute; bottom: 40px; left: 40px; }
+        .bar-bg { width: 280px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 10px; margin: 8px 0; overflow: hidden; }
+        #hp-fill { height: 100%; width: 100%; background: var(--pink); box-shadow: 0 0 15px var(--pink); transition: 0.3s; }
+        #stamina-fill { height: 100%; width: 100%; background: var(--accent); }
+    </style>
+</head>
+<body>
+
+<div id="lobby-ui">
+    <div class="lobby-content">
+        <div class="main-panel">
+            <h1>RIVALS</h1>
+            <div class="currency">BALANCE: <span id="cr-val">0</span> CREDITS</div>
+
+            <div class="card-group">
+                <div class="label">Choose Environment</div>
+                <div class="grid-select">
+                    <div class="choice active" onclick="setMap('cyber', this)">Cyber Grid</div>
+                    <div class="choice" onclick="setMap('magma', this)">Magma Core</div>
+                    <div class="choice" onclick="setMap('void', this)">White Void</div>
+                </div>
+            </div>
+
+            <div class="card-group">
+                <div class="label">Difficulty Level</div>
+                <div class="grid-select">
+                    <div class="choice active" onclick="setDiff(1, this)">Recruit</div>
+                    <div class="choice" onclick="setDiff(2.5, this)">Elite</div>
+                    <div class="choice" onclick="setDiff(5, this)">Insane</div>
+                </div>
+            </div>
+            
+            <p style="font-size: 0.7rem; opacity: 0.4; margin-top: 40px;">[ESC] TO EXIT ARENA &bull; [WASD] MOVE &bull; [LMB] FIRE</p>
+        </div>
+
+        <div class="shop-panel">
+            <div class="label" style="color: var(--gold)">Armory Upgrades</div>
+            <div class="shop-item">
+                <div>Damage <small id="d-lv">(Lv.1)</small></div>
+                <button class="buy-btn" onclick="buy('dmg', 500)">500 ¢</button>
+            </div>
+            <div class="shop-item">
+                <div>Attack Speed <small id="s-lv">(Lv.1)</small></div>
+                <button class="buy-btn" onclick="buy('spd', 750)">750 ¢</button>
+            </div>
+            <div class="shop-item">
+                <div>Health <small id="h-lv">(Lv.1)</small></div>
+                <button class="buy-btn" onclick="buy('hp', 400)">400 ¢</button>
+            </div>
+            <button class="deploy-btn" onclick="deploy()">DEPLOY PLAYER</button>
+        </div>
+    </div>
+</div>
+
+<div id="hud">
+    <div id="crosshair"></div>
+    <div class="stats">
+        <div class="bar-bg"><div id="hp-fill"></div></div>
+        <div class="bar-bg" style="width: 200px;"><div id="stamina-fill"></div></div>
+        <div id="hud-cr" style="color: var(--gold); font-weight: 800; font-size: 0.9rem; margin-top: 10px;">0 ¢</div>
+    </div>
+</div>
+
+<script>
+let scene, camera, renderer, player, clock;
+let isLive = false, bullets = [], enemyBullets = [], enemies = [];
+let moveW = false, moveS = false, moveA = false, moveD = false;
+let velocity = new THREE.Vector3(), direction = new THREE.Vector3(), jumpCount = 0;
+
+let credits = 0;
+let stats = { hp: 100, maxHp: 100, dmg: 25, rate: 450, last: 0, lv: { d: 1, s: 1, h: 1 } };
+let config = { map: 'cyber', diff: 1 };
+
+function setMap(m, el) { config.map = m; document.querySelectorAll('.choice').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+function setDiff(d, el) { config.diff = d; el.parentElement.querySelectorAll('.choice').forEach(c => c.classList.remove('active')); el.classList.add('active'); }
+
+function buy(type, cost) {
+    if(credits < cost) return;
+    credits -= cost;
+    if(type === 'dmg') { stats.dmg += 15; stats.lv.d++; }
+    if(type === 'spd') { stats.rate *= 0.8; stats.lv.s++; }
+    if(type === 'hp') { stats.maxHp += 50; stats.lv.h++; }
+    updateLobby();
+}
+
+function updateLobby() {
+    document.getElementById('cr-val').innerText = credits;
+    document.getElementById('hud-cr').innerText = credits + " ¢";
+    document.getElementById('d-lv').innerText = `(Lv.${stats.lv.d})`;
+    document.getElementById('s-lv').innerText = `(Lv.${stats.lv.s})`;
+    document.getElementById('h-lv').innerText = `(Lv.${stats.lv.h})`;
+}
+
+function deploy() {
+    isLive = true;
+    stats.hp = stats.maxHp;
+    document.getElementById('lobby-ui').style.opacity = '0';
+    setTimeout(() => {
+        document.getElementById('lobby-ui').style.display = 'none';
+        document.getElementById('hud').style.opacity = '1';
+        initArena();
+    }, 600);
+}
+
+function exitArena() {
+    isLive = false;
+    document.exitPointerLock();
+    document.getElementById('hud').style.opacity = '0';
+    document.getElementById('lobby-ui').style.display = 'flex';
+    document.getElementById('lobby-ui').style.opacity = '1';
+    if(renderer) { document.body.removeChild(renderer.domElement); renderer.dispose(); }
+    updateLobby();
+}
+
+function initArena() {
+    scene = new THREE.Scene();
+    clock = new THREE.Clock();
+    
+    // Theme selection
+    let theme = config.map === 'cyber' ? 0x00f2ff : (config.map === 'magma' ? 0xff3300 : 0xffffff);
+    scene.background = new THREE.Color(config.map === 'magma' ? 0x100000 : 0x020205);
+    scene.add(new THREE.GridHelper(600, 60, theme, 0x151525));
+
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    
+    // BLACK SCREEN FIX: Force size on init
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+
+    player = new THREE.Group();
+    player.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1.2, 4, 8), new THREE.MeshStandardMaterial({ color: 0xffffff })));
+    player.position.set(0, 1.5, 0);
+    scene.add(player);
+
+    camera.position.set(0, 3, 6);
+    player.add(camera);
+
+    window.onkeydown = (e) => {
+        if(e.code === 'Escape') exitArena();
+        if(e.code === 'KeyW') moveW = true;
+        if(e.code === 'KeyS') moveS = true;
+        if(e.code === 'KeyA') moveA = true;
+        if(e.code === 'KeyD') moveD = true;
+        if(e.code === 'Space' && jumpCount < 2) { velocity.y = 12; jumpCount++; }
+    };
+    window.onkeyup = (e) => {
+        if(e.code === 'KeyW') moveW = false;
+        if(e.code === 'KeyS') moveS = false;
+        if(e.code === 'KeyA') moveA = false;
+        if(e.code === 'KeyD') moveD = false;
+    };
+    window.onmousedown = () => { if(document.pointerLockElement) shoot(); else renderer.domElement.requestPointerLock(); };
+    
+    document.onmousemove = (e) => {
+        if (document.pointerLockElement) {
+            player.rotation.y -= e.movementX * 0.002;
+            camera.rotation.x = Math.max(-0.4, Math.min(0.4, camera.rotation.x - e.movementY * 0.002));
+        }
+    };
+
+    for(let i=0; i<4; i++) spawnBot();
+    animate();
+}
+
+function shoot() {
+    let t = Date.now();
+    if(t - stats.last < stats.rate) return;
+    stats.last = t;
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0x00f2ff }));
+    b.position.copy(player.position).add(new THREE.Vector3(0, 1, 0));
+    b.userData = { v: dir.multiplyScalar(2), l: 80 };
+    bullets.push(b); scene.add(b);
+}
+
+function spawnBot() {
+    const bot = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({ color: 0x202020, emissive: 0xff0055 }));
+    bot.position.set(Math.random()*160-80, 1, Math.random()*160-80);
+    bot.userData = { hp: 50 * config.diff, last: 0 };
+    enemies.push(bot); scene.add(bot);
+}
+
+function botFire(bot) {
+    const dir = new THREE.Vector3().subVectors(player.position, bot.position).normalize();
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+    b.rotation.x = Math.PI/2;
+    b.position.copy(bot.position).add(new THREE.Vector3(0, 1, 0));
+    b.userData = { v: dir.multiplyScalar(0.4 * config.diff), l: 150 };
+    enemyBullets.push(b); scene.add(b);
+}
+
+function animate() {
+    if(!isLive) return;
+    requestAnimationFrame(animate);
+    const dt = clock.getDelta();
+
+    // Physics
+    velocity.x -= velocity.x * 10.0 * dt;
+    velocity.z -= velocity.z * 10.0 * dt;
+    velocity.y -= 30 * dt; 
+
+    direction.z = Number(moveS) - Number(moveW); // Fixed W/S logic
+    direction.x = Number(moveD) - Number(moveA);
+    direction.normalize();
+
+    if (moveW || moveS) velocity.z += direction.z * 70 * dt;
+    if (moveA || moveD) velocity.x += direction.x * 70 * dt;
+
+    player.translateX(velocity.x * dt);
+    player.translateZ(velocity.z * dt);
+    player.position.y += velocity.y * dt;
+
+    if (player.position.y < 1.5) { velocity.y = 0; player.position.y = 1.5; jumpCount = 0; }
+
+    // Logic
+    bullets.forEach((b, i) => {
+        b.position.add(b.userData.v);
+        if(--b.userData.l <= 0) { scene.remove(b); bullets.splice(i,1); }
+        enemies.forEach((bot, bi) => {
+            if(b.position.distanceTo(bot.position) < 2) {
+                bot.userData.hp -= stats.dmg; b.userData.l = 0;
+                if(bot.userData.hp <= 0) { scene.remove(bot); enemies.splice(bi,1); credits += 100; spawnBot(); }
+            }
+        });
+    });
+
+    enemyBullets.forEach((b, i) => {
+        b.position.add(b.userData.v);
+        if(b.position.distanceTo(player.position) < 1.8) {
+            stats.hp -= 10; scene.remove(b); enemyBullets.splice(i, 1);
+            if(stats.hp <= 0) exitArena();
+        }
+        if(--b.userData.l <= 0) { scene.remove(b); enemyBullets.splice(i,1); }
+    });
+
+    enemies.forEach(bot => {
+        if(bot.position.distanceTo(player.position) > 12) {
+            bot.position.addScaledVector(new THREE.Vector3().subVectors(player.position, bot.position).normalize(), 0.08);
+        }
+        if(Date.now() - bot.userData.last > (2000 / config.diff)) {
+            botFire(bot); bot.userData.last = Date.now();
+        }
+    });
+
+    document.getElementById('hp-fill').style.width = (stats.hp/stats.maxHp*100) + '%';
+    renderer.render(scene, camera);
+}
+
+window.onresize = () => {
+    if(!isLive) return;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+};
+</script>
+</body>
+</html>
